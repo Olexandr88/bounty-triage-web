@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bug Bounty Triage — GenLayer</title>
+<meta name="description" content="Bug bounty reports judged by GenLayer validators: evidence is fetched from the web, the maintainer can respond, either side can appeal once." />
+<style>
+:root{
+  --bg:#0f1418; --panel:#161d23; --panel2:#1b242c; --line:#2a3641; --ink:#e8eef2; --soft:#9fb0bd;
+  --amber:#f0a63a; --green:#4cc38a; --red:#ef6b5b; --blue:#5aa9e6;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.5;padding:28px 16px 80px}
+.wrap{max-width:900px;margin:0 auto}
+a{color:var(--blue)}
+header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:20px}
+h1{margin:0;font-size:28px;letter-spacing:-0.01em}
+.sub{color:var(--soft);margin:4px 0 0;font-size:14px}
+.contract{font-family:var(--mono);font-size:12px;color:var(--soft);text-align:right}
+.contract b{color:var(--ink)}
+.pill{display:inline-block;font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:18px}
+section>h2{margin:0 0 4px;font-size:16px;letter-spacing:.02em}
+section>.hint{margin:0 0 14px;color:var(--soft);font-size:13px}
+.steps{margin:0;padding-left:18px;color:var(--soft);font-size:13.5px}
+.steps li{margin:3px 0}.steps b{color:var(--ink)}
+label{display:block;font-size:12px;color:var(--soft);margin:10px 0 4px;letter-spacing:.03em}
+input,textarea{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;font-size:14px}
+input:focus,textarea:focus{outline:2px solid var(--amber);outline-offset:0;border-color:transparent}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:620px){.row{grid-template-columns:1fr}.contract{text-align:left}}
+button{font:inherit;font-size:13.5px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--soft)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--amber);border-color:var(--amber);color:#1a1205;font-weight:600}
+button.small{padding:5px 10px;font-size:12.5px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.acct-tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.acct-tabs button.active{border-color:var(--amber);color:var(--amber)}
+.addr{font-family:var(--mono);font-size:12.5px;word-break:break-all;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+.meta{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13px;color:var(--soft)}
+.status-line{min-height:20px;font-size:13px;margin-top:10px;color:var(--soft)}
+.status-line.ok{color:var(--green)}.status-line.err{color:var(--red)}.status-line.work{color:var(--amber)}
+.report{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:12px}
+.report-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.report-head h3{margin:0;font-size:15px}
+.st{font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:2px 8px;border-radius:6px;border:1px solid}
+.st.SUBMITTED{color:var(--blue);border-color:var(--blue)}
+.st.RESPONDED{color:var(--amber);border-color:var(--amber)}
+.st.ADJUDICATED{color:#c89cf2;border-color:#c89cf2}
+.st.FINALIZED{color:var(--green);border-color:var(--green)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px;margin:12px 0;color:var(--soft)}
+.kv b{color:var(--ink);font-weight:500;word-break:break-word}
+.verdict{font-family:var(--mono);font-weight:700}
+.verdict.CONFIRMED_CRITICAL,.verdict.CONFIRMED_HIGH{color:var(--red)}
+.verdict.CONFIRMED_LOW{color:var(--amber)}
+.verdict.FALSE_POSITIVE{color:var(--green)}
+.verdict.NEEDS_EVIDENCE{color:var(--soft)}
+.next{font-size:13px;color:var(--amber);margin:6px 0 0}
+.actions{border-top:1px dashed var(--line);margin-top:12px;padding-top:4px}
+.empty{color:var(--soft);font-size:14px;padding:10px 0}
+.log{font-family:var(--mono);font-size:12px;color:var(--soft);max-height:220px;overflow:auto}
+.log div{padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}
+.log .e{color:var(--red)}.log .g{color:var(--green)}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--soft);font-weight:500}
+footer{color:var(--soft);font-size:12.5px;margin-top:26px}
+.notice{display:none;background:#2a2314;border:1px solid var(--amber);border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Bug Bounty Triage</h1>
+      <p class="sub">Security reports judged by GenLayer validators: evidence is fetched from the web, the maintainer replies, either side can appeal once.</p>
+    </div>
+    <div class="contract">
+      <span class="pill">GenLayer Studionet</span><br />
+      contract <b id="contractShort"></b><br />
+      <a id="explorerLink" href="#" target="_blank" rel="noopener">view on explorer →</a>
+    </div>
+  </header>
+
+  <div class="notice" id="notice"></div>
+
+  <section>
+    <h2>Quick path (about 5 minutes)</h2>
+    <p class="hint">Two throwaway accounts live in this browser, so one person can play both sides. No wallet needed.</p>
+    <ol class="steps">
+      <li>Press <b>Fill demo data</b>, then <b>Submit report</b> as <b>Account A (reporter)</b>.</li>
+      <li>Switch to <b>Account B (maintainer)</b> and press <b>Respond</b> on the report.</li>
+      <li>Press <b>Adjudicate</b> on the report. Validators fetch the evidence and agree on a verdict (1–3 minutes).</li>
+      <li>Press <b>Waive appeal</b> as Account B, switch to Account A and press <b>Waive appeal</b> again. When both sides waive, the report becomes <b>FINALIZED</b>.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>1 · Account</h2>
+    <p class="hint">Throwaway keys are stored in this browser only. If a transaction is rejected for lack of funds, copy the address and use the <a href="https://studio.genlayer.com/contracts" target="_blank" rel="noopener">Studio faucet</a>.</p>
+    <div class="acct-tabs">
+      <button id="tabA" class="active">Account A · reporter</button>
+      <button id="tabB">Account B · maintainer</button>
+    </div>
+    <div class="addr" id="addr">—</div>
+    <div class="meta">
+      <span>Balance: <b id="balance">—</b></span>
+      <button class="small" id="copyBtn">Copy address</button>
+      <button class="small" id="fundBtn">Try to get test GEN</button>
+      <button class="small" id="resetBtn">New accounts</button>
+    </div>
+    <div class="status-line" id="acctStatus"></div>
+  </section>
+
+  <section>
+    <h2>2 · Submit a report</h2>
+    <p class="hint">Sent from the active account. The maintainer must be a different address.</p>
+    <label for="maintainer">Maintainer address</label>
+    <input id="maintainer" placeholder="0x…" spellcheck="false" />
+    <div class="row">
+      <div><label for="project">Project</label><input id="project" placeholder="e.g. demo-vault" /></div>
+      <div><label for="bounty">Bounty (units)</label><input id="bounty" inputmode="numeric" placeholder="e.g. 1000" /></div>
+    </div>
+    <label for="evidence">Evidence URL (a public page validators can read)</label>
+    <input id="evidence" placeholder="https://…" spellcheck="false" />
+    <label for="summary">Summary of the vulnerability</label>
+    <textarea id="summary" placeholder="What is the bug and how can it be reproduced?"></textarea>
+    <div class="btns">
+      <button id="demoBtn">Fill demo data</button>
+      <button class="primary" id="submitBtn">Submit report</button>
+    </div>
+    <div class="status-line" id="submitStatus"></div>
+  </section>
+
+  <section>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0">3 · Reports</h2>
+      <button class="small" id="refreshBtn">Refresh</button>
+    </div>
+    <p class="hint" style="margin-top:6px">Read live from the contract. Actions are signed by the active account above.</p>
+    <div id="reports"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section>
+    <h2>How payouts are decided</h2>
+    <p class="hint">The verdict is the only thing validators must agree on. Payout = bounty × share.</p>
+    <table>
+      <tr><th>Verdict</th><th>Share</th><th>Meaning</th></tr>
+      <tr><td>CONFIRMED_CRITICAL</td><td>100%</td><td>Concrete exploit path, loss of funds or takeover</td></tr>
+      <tr><td>CONFIRMED_HIGH</td><td>50%</td><td>Concrete exploit path, significant impact</td></tr>
+      <tr><td>CONFIRMED_LOW</td><td>10%</td><td>Real defect, limited impact</td></tr>
+      <tr><td>FALSE_POSITIVE</td><td>0%</td><td>Contradicted by code or maintainer response</td></tr>
+      <tr><td>NEEDS_EVIDENCE</td><td>0%</td><td>Not reproducible or unverifiable</td></tr>
+    </table>
+    <p class="hint" style="margin:12px 0 0">Timing: the maintainer has 7 days to respond; after a verdict both sides have 3 days to appeal once. Waiving the appeal (both sides) finalizes immediately. Payouts are accounting-only in this version (no funds move).</p>
+  </section>
+
+  <section>
+    <h2>Activity</h2>
+    <div class="log" id="log"><div>No transactions yet.</div></div>
+  </section>
+
+  <footer>Testnet demo on GenLayer Studionet. Nothing here moves real funds. Source: <a href="https://github.com/Olexandr88/bounty-triage-contract" target="_blank" rel="noopener">github.com/Olexandr88/bounty-triage-contract</a></footer>
+</div>
+
+<script type="module">
+import { createClient, createAccount, generatePrivateKey, isSuccessful } from "https://esm.sh/genlayer-js@2.2.1?bundle";
+import { studionet } from "https://esm.sh/genlayer-js@2.2.1/chains?bundle";
+
+const CONTRACT = "0x289Dde0728D80718e365C2C09Ee7C99b4e0F6E4C";
+// studio.genlayer.com/api sends no CORS headers, so the browser talks to our own
+// origin and Netlify forwards /api/* (see _redirects).
+const RPC_ENDPOINT = window.location.origin + "/api";
+const CHAIN = { ...studionet, rpcUrls: { ...studionet.rpcUrls, default: { ...studionet.rpcUrls.default, http: [RPC_ENDPOINT] } } };
+const FAUCET_URL = "https://studio.genlayer.com/contracts";
+const MAX_REPORTS = 40;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+$("contractShort").textContent = CONTRACT.slice(0, 6) + "…" + CONTRACT.slice(-4);
+$("explorerLink").href = "https://explorer-studio.genlayer.com/address/" + CONTRACT;
+
+/* ---------- storage (works even if localStorage is blocked) ---------- */
+const mem = {};
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return mem[k] ?? null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { mem[k] = v; } },
+  del(k) { try { localStorage.removeItem(k); } catch { delete mem[k]; } },
+};
+
+/* ---------- accounts ---------- */
+const SLOTS = { A: "bbt_key_A", B: "bbt_key_B" };
+const accounts = {};
+let active = "A";
+
+function loadAccount(slot) {
+  const saved = store.get(SLOTS[slot]);
+  if (saved && saved !== "undefined") {
+    const bare = String(saved).trim().replace(/^0x/i, "");
+    for (const cand of ["0x" + bare, bare]) {
+      try { return createAccount(cand); } catch { /* try next form */ }
+    }
+  }
+  // account objects do not expose their private key, so generate it ourselves and keep it
+  const pk = generatePrivateKey();
+  const acct = createAccount(pk);
+  store.set(SLOTS[slot], pk);
+  return acct;
+}
+function initAccounts() {
+  for (const slot of ["A", "B"]) accounts[slot] = loadAccount(slot);
+}
+
+let readClient;
+const writeClients = {};
+function makeReadClient() {
+  readClient = createClient({ chain: CHAIN, endpoint: RPC_ENDPOINT });
+  const raw = readClient.readContract.bind(readClient);
+  // Studio sometimes answers "Server busy"; back off and retry reads
+  readClient.readContract = async (args) => {
+    for (let attempt = 0; ; attempt++) {
+      try { return await raw(args); }
+      catch (e) {
+        if (attempt >= 4 || !/busy|slots|retry|429|timeout|failed to fetch/i.test(errText(e))) throw e;
+        await sleep(1500 * 2 ** attempt);
+      }
+    }
+  };
+}
+function writeClientFor(slot) {
+  if (!writeClients[slot]) writeClients[slot] = createClient({ chain: CHAIN, account: accounts[slot], endpoint: RPC_ENDPOINT });
+  return writeClients[slot];
+}
+function errText(e) { return String((e && (e.message || e.details || e.shortMessage)) || e); }
+function safeJson(o) { try { return JSON.stringify(o, (_, v) => (typeof v === "bigint" ? v.toString() : v instanceof Map ? Object.fromEntries(v) : v)); } catch { return String(o); } }
+
+function renderAccount() {
+  $("tabA").classList.toggle("active", active === "A");
+  $("tabB").classList.toggle("active", active === "B");
+  $("addr").textContent = accounts[active].address;
+  $("balance").textContent = "…";
+  refreshBalance();
+  renderReports();
+}
+async function refreshBalance() {
+  const mine = active;
+  try {
+    const wei = await readClient.getBalance({ address: accounts[mine].address });
+    if (mine !== active) return;
+    const whole = BigInt(wei) / 10n ** 18n;
+    const frac = (BigInt(wei) % 10n ** 18n).toString().padStart(18, "0").slice(0, 3).replace(/0+$/, "");
+    $("balance").textContent = (frac ? whole + "." + frac : whole.toString()) + " GEN";
+  } catch { if (mine === active) $("balance").textContent = "unknown"; }
+}
+
+/* ---------- logging / notices ---------- */
+function log(msg, cls) {
+  const box = $("log");
+  if (box.textContent.trim() === "No transactions yet.") box.innerHTML = "";
+  const d = document.createElement("div");
+  if (cls) d.className = cls;
+  d.textContent = new Date().toLocaleTimeString() + "  " + msg;
+  box.prepend(d);
+}
+function setLine(id, msg, kind) { const el = $(id); el.textContent = msg || ""; el.className = "status-line" + (kind ? " " + kind : ""); }
+let noticeTimer;
+function notice(msg) { const n = $("notice"); n.textContent = msg; n.style.display = "block"; clearTimeout(noticeTimer); noticeTimer = setTimeout(() => (n.style.display = "none"), 600000); }
+
+/* ---------- reads ---------- */
+function toObj(x) {
+  if (x instanceof Map) return Object.fromEntries(x);
+  return x && typeof x === "object" ? x : {};
+}
+function norm(raw, id) {
+  const r = toObj(raw);
+  return {
+    id,
+    project: String(r.project ?? ""),
+    status: String(r.status ?? ""),
+    verdict: String(r.verdict ?? ""),
+    rationale: String(r.rationale ?? ""),
+    payout: Number(r.payout ?? 0),
+    appealed: !!r.appealed,
+    responseDeadline: Number(r.response_deadline ?? 0),
+    appealDeadline: Number(r.appeal_deadline ?? 0),
+  };
+}
+async function fetchReports() {
+  const out = [];
+  for (let i = 0; i < MAX_REPORTS; i++) {
+    try {
+      const r = await readClient.readContract({ address: CONTRACT, functionName: "get_report", args: [i] });
+      out.push(norm(r, i));
+    } catch (e) {
+      // Past the last report the contract reverts; Studio reports it as "unknown report"
+      // or a generic "execution failed / Missing or invalid parameters".
+      if (/unknown report|execution failed|missing or invalid parameters/i.test(errText(e))
+          && !/busy|slots|retry|429|timeout/i.test(errText(e))) break;
+      throw e;
+    }
+  }
+  return out.reverse();
+}
+
+/* ---------- local knowledge about who is who (the contract view does not expose it) ---------- */
+const ROLES_KEY = "bbt_roles";
+function roles() { try { return JSON.parse(store.get(ROLES_KEY) || "{}"); } catch { return {}; } }
+function setRole(id, reporter, maintainer) { const r = roles(); r[id] = { reporter, maintainer }; store.set(ROLES_KEY, JSON.stringify(r)); }
+
+let cache = [];
+const fmtTime = (s) => (s ? new Date(s * 1000).toLocaleString() : "—");
+function nextHint(r) {
+  const info = roles()[r.id];
+  const me = accounts[active].address.toLowerCase();
+  const who = info ? (me === info.reporter ? "reporter" : me === info.maintainer ? "maintainer" : "other") : "unknown";
+  if (r.status === "SUBMITTED") return who === "maintainer" ? "Next: write a response and press Respond." : "Next: the maintainer responds (switch to Account B), or anyone can adjudicate after the 7-day window.";
+  if (r.status === "RESPONDED") return "Next: press Adjudicate. Validators will fetch the evidence (1–3 minutes).";
+  if (r.status === "ADJUDICATED") return r.appealed ? "" : "Next: each side presses Waive appeal (finalizes right away), or appeals once within the window.";
+  return "";
+}
+function renderReports() {
+  const el = $("reports");
+  if (!cache.length) { el.innerHTML = '<div class="empty">No reports yet. Submit the first one above.</div>'; return; }
+  el.innerHTML = cache.map((r) => {
+    const st = r.status;
+    const v = r.verdict;
+    return `<div class="report" data-id="${r.id}">
+      <div class="report-head"><h3>#${r.id} · ${esc(r.project || "(no name)")}</h3><span class="st ${esc(st)}">${esc(st)}</span></div>
+      <div class="kv">
+        <span>Verdict</span><b>${v ? `<span class="verdict ${esc(v)}">${esc(v)}</span>` : "—"}</b>
+        ${r.rationale ? `<span>Rationale</span><b>${esc(r.rationale)}</b>` : ""}
+        <span>Payout</span><b>${v ? r.payout + " units" : "—"}</b>
+        <span>Response deadline</span><b>${fmtTime(r.responseDeadline)}</b>
+        <span>Appeal deadline</span><b>${fmtTime(r.appealDeadline)}</b>
+        <span>Appealed</span><b>${r.appealed ? "yes (result is final)" : "no"}</b>
+      </div>
+      ${nextHint(r) ? `<p class="next">${esc(nextHint(r))}</p>` : ""}
+      ${st === "FINALIZED" ? "" : `<div class="actions">
+        ${st === "SUBMITTED" ? `<label>Maintainer response</label><textarea data-resp="${r.id}" placeholder="Maintainer's answer to the report"></textarea>
+          <div class="btns"><button class="act" data-fn="respond" data-id="${r.id}">Respond</button>` : `<div class="btns">`}
+        ${st === "SUBMITTED" || st === "RESPONDED" ? `<button class="act primary" data-fn="adjudicate" data-id="${r.id}">Adjudicate</button>` : ""}
+        ${st === "ADJUDICATED" && !r.appealed ? `<button class="act" data-fn="waive_appeal" data-id="${r.id}">Waive appeal</button>
+          <button class="act" data-fn="finalize" data-id="${r.id}">Finalize (after window)</button>` : ""}
+        </div>
+        ${st === "ADJUDICATED" && !r.appealed ? `<label>Appeal reason (one appeal only, the result is then final)</label><textarea data-appeal="${r.id}" placeholder="Why should the verdict change?"></textarea>
+          <div class="btns"><button class="act" data-fn="appeal" data-id="${r.id}">Appeal</button></div>` : ""}
+      </div>`}
+    </div>`;
+  }).join("");
+}
+let loading = false;
+async function loadReports(quiet) {
+  if (loading) return;
+  loading = true;
+  if (!quiet) $("refreshBtn").disabled = true;
+  try {
+    cache = await fetchReports();
+    renderReports();
+  } catch (e) {
+    console.error(e);
+    $("reports").innerHTML = `<div class="empty">Could not read reports (${esc(errText(e).slice(0, 160))}). The shared Studio node can be busy: press Refresh in a few seconds.</div>`;
+  } finally { loading = false; $("refreshBtn").disabled = false; }
+}
+
+/* ---------- writes ---------- */
+const KNOWN_REASONS = /(maintainer must differ|only maintainer|bad state|response window open|not a party|appeal window (?:closed|open)|unknown report)/i;
+function reasonFrom(obj) { const m = safeJson(obj).match(KNOWN_REASONS); return m ? m[1] : ""; }
+
+async function send(fn, args, label) {
+  const slot = active;
+  const client = writeClientFor(slot);
+  // Best-effort: top up an empty throwaway account first (Studio's sim_fundAccount; ignored if refused).
+  try {
+    const bal = await readClient.getBalance({ address: accounts[slot].address });
+    if (bal === 0n) {
+      await readClient.request({ method: "sim_fundAccount", params: [accounts[slot].address, 100] });
+      log("Topped up the throwaway account with test GEN.");
+    }
+  } catch (e) { /* faucet not available here; the write below reports any funds problem */ }
+  // The network now requires explicit fees on every write: estimate them for this exact call.
+  let fees;
+  try {
+    const est = await client.estimateTransactionFeesForWrite({ account: accounts[slot], address: CONTRACT, functionName: fn, args, value: 0n });
+    fees = { distribution: est.distribution, feeValue: est.feeValue };
+    log(`${label}: fees estimated (${String(est.feeValue)} wei)`);
+  } catch (e) {
+    log(`${label}: fee estimate failed (${errText(e).slice(0, 140)})`, "e");
+    throw e;
+  }
+  const hash = await client.writeContract({ account: accounts[slot], address: CONTRACT, functionName: fn, args, value: 0n, fees });
+  log(`${label}: submitted ${String(hash).slice(0, 18)}…`);
+  let receipt;
+  try {
+    receipt = await client.waitForTransactionReceipt({ hash, waitUntil: "decided", retries: 200, interval: 3000, fullTransaction: true });
+  } catch (e) {
+    if (/timed out/i.test(errText(e))) {
+      notice("Transaction " + String(hash).slice(0, 12) + "… was sent, but validators are still working on it. Press Refresh in a minute.");
+      log(`${label}: still pending (check Refresh)`);
+      return { hash, pending: true };
+    }
+    throw e;
+  }
+  const status = receipt.statusName ?? receipt.status;
+  const result = receipt.txExecutionResultName ?? receipt.txExecutionResult;
+  let ok = false;
+  try { ok = !!isSuccessful(receipt); } catch { ok = false; }
+  const reason = reasonFrom(receipt);
+  log(`${label}: ${status}${result ? " / " + result : ""}${reason ? " — " + reason : ""}`, ok ? "g" : reason ? "e" : "");
+  return { hash, ok, reason, status, result };
+}
+
+async function run(btn, fn, args, label) {
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = "Working…";
+  try {
+    const res = await send(fn, args, label);
+    await loadReports(true);
+    refreshBalance();
+    return res;
+  } catch (e) {
+    console.error(e);
+    const msg = errText(e);
+    log(`${label}: ${msg.slice(0, 200)}`, "e");
+    notice(/insufficient|funds|balance/i.test(msg)
+      ? "This account may need test GEN. Copy its address and use the Studio faucet."
+      : label + " failed: " + msg.slice(0, 200));
+    return null;
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
+
+/* ---------- UI wiring ---------- */
+function switchTo(slot) {
+  active = slot;
+  store.set("bbt_active", slot);
+  renderAccount();
+  setLine("acctStatus", "");
+  if (slot === "A" && !$("maintainer").value) $("maintainer").value = accounts.B.address;
+}
+$("tabA").onclick = () => switchTo("A");
+$("tabB").onclick = () => switchTo("B");
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText(accounts[active].address); setLine("acctStatus", "Address copied.", "ok"); }
+  catch { setLine("acctStatus", "Select the address above and copy it manually.", ""); }
+};
+$("resetBtn").onclick = () => {
+  if (!confirm("Forget both throwaway accounts and create new ones?")) return;
+  for (const s of ["A", "B"]) { store.del(SLOTS[s]); delete writeClients[s]; }
+  store.del(ROLES_KEY);
+  initAccounts();
+  $("maintainer").value = accounts.B.address;
+  renderAccount();
+  loadReports(true);
+};
+$("fundBtn").onclick = async () => {
+  setLine("acctStatus", "Asking Studio for test GEN…", "work");
+  try {
+    await readClient.request({ method: "sim_fundAccount", params: [accounts[active].address, 100] });
+    setLine("acctStatus", "Requested. If the balance stays unknown, use the Studio faucet link above.", "ok");
+    setTimeout(refreshBalance, 1500);
+  } catch (e) {
+    setLine("acctStatus", "Automatic funding is not available here. Use the Studio faucet link above, then press Refresh.", "err");
+  }
+};
+$("demoBtn").onclick = () => {
+  $("maintainer").value = accounts.B.address;
+  $("project").value = "demo-vault";
+  $("bounty").value = "1000";
+  $("evidence").value = "https://github.com/Olexandr88/bounty-triage-contract";
+  $("summary").value = "Demo report: withdraw() in demo-vault can be called twice in one transaction before the balance is updated. Reproduction steps are in the linked repository.";
+  setLine("submitStatus", "Demo data filled. Make sure Account A (reporter) is active, then press Submit report.", "");
+};
+$("refreshBtn").onclick = () => { loadReports(); refreshBalance(); };
+
+function addrToInt(a) {
+  const s = String(a).trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) throw new Error("Maintainer must be a 0x… address (40 hex characters).");
+  return BigInt(s);
+}
+$("submitBtn").onclick = async () => {
+  const btn = $("submitBtn");
+  setLine("submitStatus", "", "");
+  let maint, bounty;
+  try {
+    maint = $("maintainer").value.trim();
+    addrToInt(maint);
+    if (maint.toLowerCase() === accounts[active].address.toLowerCase()) throw new Error("The maintainer must be a different address than the active account. Switch account or change the maintainer.");
+    const project = $("project").value.trim(), evidence = $("evidence").value.trim(), summary = $("summary").value.trim();
+    if (!project) throw new Error("Enter a project name.");
+    if (!/^https?:\/\/\S+$/.test(evidence)) throw new Error("Evidence must be a public http(s) URL.");
+    if (!summary) throw new Error("Describe the vulnerability.");
+    if (!/^\d+$/.test($("bounty").value.trim())) throw new Error("Bounty must be a whole number.");
+    bounty = Number($("bounty").value.trim());
+    setLine("submitStatus", "Sending…", "work");
+    // Studio's own UI hands Address arguments to the contract as integers, and the deployed
+    // contract normalises int / Address / bytes (see _addr), so the address goes as a BigInt.
+    const before = cache.length;
+    const res = await run(btn, "submit_report", [addrToInt(maint), project, evidence, summary, bounty], "Submit report");
+    if (!res) { setLine("submitStatus", "Not sent: " + (($("notice") && $("notice").textContent) || "unknown error"), "err"); return; }
+    if (res.pending) { setLine("submitStatus", "Sent. Waiting for validators; press Refresh shortly.", "work"); return; }
+    if (res.reason) { setLine("submitStatus", "Rejected by the contract: " + res.reason, "err"); return; }
+    // remember who is reporter/maintainer for the new report id (the newest one)
+    if (cache.length > before) setRole(cache[0].id, accounts[active].address.toLowerCase(), maint.toLowerCase());
+    renderReports();
+    setLine("submitStatus", res.ok ? "Report submitted. Switch to Account B to respond." : "Transaction decided; check the Reports list below.", res.ok ? "ok" : "");
+  } catch (e) {
+    setLine("submitStatus", errText(e), "err");
+  }
+};
+$("reports").addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button.act");
+  if (!btn) return;
+  const id = Number(btn.dataset.id), fn = btn.dataset.fn;
+  let args = [id], label = fn.replace("_", " ");
+  if (fn === "respond") {
+    const t = document.querySelector(`textarea[data-resp="${id}"]`)?.value.trim();
+    if (!t) { notice("Write a response first."); return; }
+    args = [id, t]; label = "Respond";
+  } else if (fn === "appeal") {
+    const t = document.querySelector(`textarea[data-appeal="${id}"]`)?.value.trim();
+    if (!t) { notice("Write an appeal reason first."); return; }
+    args = [id, t]; label = "Appeal";
+  } else label = { adjudicate: "Adjudicate", waive_appeal: "Waive appeal", finalize: "Finalize" }[fn] || fn;
+  const res = await run(btn, fn, args, `${label} #${id}`);
+  if (res && res.reason) notice(`${label} #${id} was rejected: ${res.reason}. Check that the right account (A or B) is active.`);
+});
+
+/* ---------- start ---------- */
+try {
+  makeReadClient();
+  initAccounts();
+  const saved = store.get("bbt_active");
+  active = saved === "B" ? "B" : "A";
+  $("maintainer").value = accounts.B.address;
+  renderAccount();
+  loadReports();
+} catch (e) {
+  console.error(e);
+  $("reports").innerHTML = `<div class="empty">The page could not start: ${esc(errText(e))}. Reload; if it persists, check your connection.</div>`;
+}
+</script>
+</body>
+</html>
