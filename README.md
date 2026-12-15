@@ -44,10 +44,7 @@ Report #1 on the live contract: submitted by Account A, maintainer response from
 - `contracts/bounty_triage.py`: the contract (tested source)
 - `deploy/bounty_triage_studio.py`: the Studio build, generated from the source
 - `scripts/build_deploy.py`: regenerates the Studio build; `--check` fails if the two drift
-- `tests/test_triage.py`: 15 Direct Mode tests
-- `pytest.ini`: points gltest at contracts/ (--contracts-dir=contracts)
-- `requirements.txt`: pinned Python environment used for the tests
-- `pyproject.toml`: project metadata and test dependency
+- `tests/test_triage.py`: 17 Direct Mode tests
 
 ## Testing
 
@@ -59,15 +56,8 @@ gltest tests/ -v
 python scripts/build_deploy.py --check
 ```
 
-The pinned environment is in `requirements.txt` (`pip install -r requirements.txt`).
-
 They cover payouts for each verdict, garbage and unknown model output, the one-appeal rule, access control, response and appeal windows, mutual waivers and finalization by anyone.
 
 ## Deploy
 
 Deploy `deploy/bounty_triage_studio.py` in GenLayer Studio (no constructor arguments), put the new address into `CONTRACT` in `index.html`, then publish this folder as a static site (for example Netlify Drop).
-
-## Related
-
-- Original contract repository (first version, 8 tests): https://github.com/Olexandr88/bounty-triage-contract
-- This repository is the self-contained version: contract, Studio build, tests and web app in one place.

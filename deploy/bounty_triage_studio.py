@@ -144,6 +144,11 @@ class BountyTriage(gl.Contract):
             raise gl.vm.UserError("not a party")
         if r.status != ADJUDICATED or r.appealed:
             raise gl.vm.UserError("bad state")
+        # A party that waived its appeal has surrendered it for good.
+        if sender == r.reporter and r.reporter_waived:
+            raise gl.vm.UserError("appeal waived")
+        if sender == r.maintainer and r.maintainer_waived:
+            raise gl.vm.UserError("appeal waived")
         if _now() > r.appeal_deadline:
             raise gl.vm.UserError("appeal window closed")
         r.appealed = True

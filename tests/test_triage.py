@@ -262,3 +262,42 @@ def test_appeal_after_window_fails(
     direct_vm.sender = direct_alice
     with direct_vm.expect_revert("appeal window closed"):
         c.appeal(rid, "I forgot")
+
+
+def test_party_that_waived_cannot_appeal_afterwards(
+    direct_vm, direct_deploy, direct_alice, direct_bob
+):
+    """A waiver is final: it cannot be used to finalize away the other side's appeal."""
+    c = deploy(direct_vm, direct_deploy)
+    rid = submit(c, direct_vm, direct_alice, direct_bob, "case-waive-then-appeal")
+    direct_vm.mock_llm("case-waive-then-appeal", verdict_json("CONFIRMED_LOW"))
+    respond_and_adjudicate(c, direct_vm, rid, direct_bob, direct_alice)
+
+    direct_vm.sender = direct_alice
+    c.waive_appeal(rid)
+
+    with direct_vm.expect_revert("appeal waived"):
+        c.appeal(rid, "I changed my mind")
+    r = c.get_report(rid)
+    assert r["status"] == "ADJUDICATED"
+    assert r["appealed"] is False
+
+    # The other party keeps its right to appeal.
+    direct_vm.sender = direct_bob
+    c.appeal(rid, "I disagree with the verdict")
+    assert c.get_report(rid)["status"] == "FINALIZED"
+
+
+def test_maintainer_that_waived_cannot_appeal_afterwards(
+    direct_vm, direct_deploy, direct_alice, direct_bob
+):
+    c = deploy(direct_vm, direct_deploy)
+    rid = submit(c, direct_vm, direct_alice, direct_bob, "case-waive-maint")
+    direct_vm.mock_llm("case-waive-maint", verdict_json("CONFIRMED_LOW"))
+    respond_and_adjudicate(c, direct_vm, rid, direct_bob, direct_alice)
+
+    direct_vm.sender = direct_bob
+    c.waive_appeal(rid)
+    with direct_vm.expect_revert("appeal waived"):
+        c.appeal(rid, "second thoughts")
+    assert c.get_report(rid)["status"] == "ADJUDICATED"
